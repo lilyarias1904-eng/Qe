@@ -1,0 +1,24 @@
+name: Unir audio
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  unir:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: |
+          ID=$(gh run list --workflow infierno.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$ID" -n video-final -D v
+          gh run download "$ID" -n audio -D a
+          ffmpeg -v error -i v/final.mp4 -i a/mix.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart final-con-audio.mp4
+          ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 final-con-audio.mp4 | grep aac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-con-audio
+          path: final-con-audio.mp4
+          compression-level: 0
